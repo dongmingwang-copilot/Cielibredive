@@ -24,7 +24,7 @@ cert=.phase0/Cielibredive-Development.cer
 identity="$(/usr/bin/openssl x509 -inform DER -in "$cert" -noout -fingerprint -sha1 | cut -d= -f2 | tr -d :)"
 
 if [[ ! -x "$binary" || "$*" == --build ]] ||
-   [[ -n "$(find app/Sources/Cielibredive app/Package.swift "$plist" -newer "$binary" -print -quit)" ]]; then
+   [[ -n "$(find app/Sources/Cielibredive app/Package.swift app/Resources -newer "$binary" -print -quit)" ]]; then
   swift build --package-path app -c release --product Cielibredive >&2
   rm -rf "$app"
   mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
