@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>en</string>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>en</string>
+		<string>zh-Hans</string>
+	</array>
+	<key>CFBundleDisplayName</key>
+	<string>Cielibredive</string>
+	<key>CFBundleExecutable</key>
+	<string>Cielibredive</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
+	<key>CFBundleIdentifier</key>
+	<string>local.cielibre.Cielibredive</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>Cielibredive</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>0.3.0</string>
+	<key>CFBundleVersion</key>
+	<string>2</string>
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.productivity</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>26.0</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<key>NSPrincipalClass</key>
+	<string>NSApplication</string>
+	<key>NSScreenCaptureUsageDescription</key>
+	<string>To see the screen while it works for you. Password managers are left out.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>To hear what you ask for while the bar is open. Speech is recognized on this Mac.</string>
+	<key>NSDesktopFolderUsageDescription</key>
+	<string>To open the folder or document you name.</string>
+	<key>NSAccessibilityUsageDescription</key>
+	<string>To read controls, click and type for the goals you enter.</string>
+	<key>NSHumanReadableCopyright</key>
+	<string>Apache-2.0 License</string>
+</dict>
+</plist>

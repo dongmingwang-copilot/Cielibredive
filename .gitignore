@@ -1,0 +1,21 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# Swift
+.build/
+app/build/
+.DS_Store
+
+# Signing certificate, local models and test data
+.phase0/
+
+# Logs, keys and session history
+runs/
+*.log
+.env
+.env.local
+credentials.env

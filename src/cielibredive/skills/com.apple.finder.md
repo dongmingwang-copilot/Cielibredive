@@ -1,0 +1,4 @@
+- Open a folder or file in the list with double on its row. Return does not open it, it starts renaming.
+- cmd+up goes to the enclosing folder, cmd+[ goes back.
+- Choose by meaning: the wanted name may be in another language, shortened, or have a number or date in it. If several fit, take the one whose number, date or kind the user gave, otherwise ask.
+- Do not search for something that is already in the list. Scroll the list first if it is long.

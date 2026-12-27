@@ -1,0 +1,3 @@
+- To find a person or group: press cmd+f, type the name, click the result under contacts or groups.
+- Before typing a message, check that the title of the open chat is the person or group the user named. If it is not, or two have the same name, ask.
+- Return sends the message at once. Type the text first and look at it in the box.

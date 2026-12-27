@@ -1,0 +1,2 @@
+- The search field above the list in the middle finds items in the selected collection only. Select the library at the left first if the item may be anywhere.
+- double on an item opens its PDF. The details of the selected item are at the right.

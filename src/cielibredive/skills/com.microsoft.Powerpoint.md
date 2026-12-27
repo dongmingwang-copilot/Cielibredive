@@ -1,0 +1,4 @@
+- To find a topic: press cmd+f, type the term in the language of the slides, press return for the next match. The search also finds the speaker notes and small text, so go on until the term is the title of the slide shown.
+- Then close the search with its red button at the top left, or it covers the slide.
+- To go to a slide, click its thumbnail at the left. With a thumbnail selected, down and up go to the next and the previous slide.
+- A click on the slide itself starts editing it. Do not type or press keys after such a click unless the user wants to change the slide: press escape first.

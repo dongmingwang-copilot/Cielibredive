@@ -1,0 +1,3 @@
+- To go to a page: press cmd+option+g, type the page number, press return. The number is the one printed on the page if the thumbnails show such numbers, for example 3024, not the count from 1.
+- cmd+f searches the text of the document. Results are listed at the left with their pages: click the one wanted.
+- For "Fig. 15" or "图15", search for "Fig. 15." in an English document. The caption is wanted, not a sentence that mentions the figure.
