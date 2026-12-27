@@ -37,6 +37,9 @@ final class App: NSObject, NSApplicationDelegate {
     private var watching: Set<AnyCancellable> = []
     private var idle: Task<Void, Never>?
     private var shrink: Task<Void, Never>?
+    private let flight = Flight()
+    private var scene: Task<Void, Never>?
+    private var isOpen = false
 
     static func main() {
         if CommandLine.arguments.dropFirst().first == "--screen-test" {
@@ -74,11 +77,12 @@ final class App: NSObject, NSApplicationDelegate {
         }
         buildPanel()
         buildStatusItem()
+        _ = Mark.awayIcon
         summon = Hotkey(kVK_Space, controlKey | optionKey) { [weak self] in self?.toggle() }
         agent.$phase.removeDuplicates().sink { [weak self] in self?.enter($0) }.store(in: &watching)
         ear.$words.removeDuplicates().sink { [weak self] _ in self?.stayAwake() }.store(in: &watching)
         ear.heard = { [weak self] event in
-            guard let self, panel.isVisible else { return }
+            guard let self, isOpen else { return }
             agent.hear(event)
         }
         ear.failed = { [weak self] in
@@ -102,36 +106,106 @@ final class App: NSObject, NSApplicationDelegate {
         other.activate()
     }
 
-    /// Opening the app again, from the Dock or Spotlight, brings the bar back.
+    /// A click on the icon in the Dock opens the bar, and the next one closes it.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
-        open()
+        toggle()
         return false
     }
 
     func applicationWillTerminate(_ notification: Notification) {
-        close()
+        close(animated: false)
         planner.close()
     }
 
     // MARK: Open and close. An open bar listens, a closed one does not.
 
     private func open() {
-        if !panel.isVisible { agent.clear() }
+        if !isOpen {
+            isOpen = true
+            agent.clear()
+            unfold()
+        }
         panel.orderFrontRegardless()
         pauseKey = pauseKey ?? Hotkey(kVK_ANSI_P, controlKey | optionKey) { [weak self] in self?.pause() }
         listen()
     }
 
-    @objc private func locked(_ note: Notification) { close() }
+    @objc private func locked(_ note: Notification) { close(animated: false) }
 
-    private func close() {
+    private func close(animated: Bool = true) {
+        let wasOpen = isOpen
+        isOpen = false
         desktop.live.stop()
         mute()
         agent.stop()
         desktop.tidy()
         pauseKey = nil
         setTyping(false)
+        if !animated { rest() } else if wasOpen { fold() }
+    }
+
+    /// The mark leaves the icon in the Dock, lands as a dot and opens into the bar. Nothing waits for it.
+    private func unfold() {
+        scene?.cancel()
+        // A bar that was just closing may still be a dot. Then it only opens again.
+        let flies = mode.stage == .away && moves
+        scene = Task {
+            if flies, let dock = await Flight.dock() {
+                guard !Task.isCancelled else { return }
+                let start = ContinuousClock.now
+                flight.fly(from: dock, to: place)
+                NSApp.applicationIconImage = Mark.awayIcon
+                guard await reached(start + Flight.time * 0.7) else { return }
+                mode.stage = .mark
+                guard await reached(start + Flight.time) else { return }
+            }
+            guard !Task.isCancelled else { return }
+            flight.land()
+            mode.stage = .open
+        }
+    }
+
+    /// The same way back.
+    private func fold() {
+        scene?.cancel()
+        guard moves else { return rest() }
+        let dotted = ContinuousClock.now + (mode.stage == .away ? .zero : Bar.folding)
+        if mode.stage != .away { mode.stage = .mark }
+        scene = Task {
+            let dock = await Flight.dock()
+            guard await reached(dotted) else { return }
+            guard let dock else { return rest() }
+            let start = ContinuousClock.now
+            flight.fly(from: place, to: dock)
+            mode.stage = .away
+            guard await reached(start + Flight.time) else { return }
+            NSApp.applicationIconImage = nil
+            // The mark lies where the letters of the icon will be until the Dock surely shows them.
+            guard await reached(start + Flight.time + .milliseconds(80)) else { return }
+            rest()
+        }
+    }
+
+    private var moves: Bool { !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+
+    /// False if something else began meanwhile. Without the tolerance macOS lets a background app wait longer.
+    private func reached(_ moment: ContinuousClock.Instant) async -> Bool {
+        (try? await Task.sleep(until: moment, tolerance: .zero, clock: .continuous)) != nil
+    }
+
+    /// Closed, with nothing in the air.
+    private func rest() {
+        scene?.cancel()
+        flight.land()
+        mode.stage = .away
         panel.orderOut(nil)
+        NSApp.applicationIconImage = nil
+    }
+
+    /// Where the mark sits in the bar while the bar is a dot.
+    private var place: CGRect {
+        let height = Bar.mark / Mark.ratio
+        return CGRect(x: panel.frame.midX - Bar.mark / 2, y: panel.frame.maxY - Bar.edge - Bar.thick / 2 - height / 2, width: Bar.mark, height: height)
     }
 
     private func listen() {
@@ -204,7 +278,7 @@ final class App: NSObject, NSApplicationDelegate {
         if phase == .paused || (!running && !mode.typing && !ear.listening && phase != .asking) {
             desktop.live.stop()
         }
-        if running && panel.isVisible { desktop.live.start() }
+        if running && isOpen { desktop.live.start() }
         stopKey = running ? stopKey ?? Hotkey(kVK_Escape) { [weak self] in self?.agent.stop() } : nil
         let id = agent.approvalID
         allowKey = phase == .confirming ? Hotkey(kVK_Return, cmdKey) { [weak self] in self?.agent.decide(true, id: id) } : nil
@@ -224,8 +298,10 @@ final class App: NSObject, NSApplicationDelegate {
         panel.hasShadow = false
         panel.hidesOnDeactivate = false
         panel.isMovableByWindowBackground = true
+        // Otherwise macOS adds a slow fade of its own at the end.
+        panel.animationBehavior = .none
         let area = NSScreen.main?.visibleFrame ?? .zero
-        panel.setFrame(NSRect(x: area.midX - Bar.width / 2, y: area.maxY - 8, width: Bar.width, height: 0), display: false)
+        panel.setFrame(NSRect(x: area.midX - Bar.width / 2, y: area.maxY - Bar.edge, width: Bar.width, height: 0), display: false)
         let actions = BarActions(
             resized: { [weak self] in self?.resize(to: $0) },
             type: { [weak self] in self?.type() }, listen: { [weak self] in self?.listen() },
@@ -259,7 +335,7 @@ final class App: NSObject, NSApplicationDelegate {
     }
 
     @objc private func toggle() {
-        if panel.isVisible { close() } else { open() }
+        if isOpen { close() } else { open() }
     }
 
     /// The menu bar is rarely seen, but the bar finds ⌘Q, ⌘C and ⌘V here.

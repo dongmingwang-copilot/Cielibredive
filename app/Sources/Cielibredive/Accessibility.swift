@@ -154,14 +154,14 @@ enum Accessibility {
     }
 
     /// The icons in the Dock and at the right of the menu bar, by the names macOS gives them. A hidden Dock is outside the screen.
-    static func icons(within bounds: CGRect) -> [Control] {
+    static func icons(within bounds: CGRect, dockOnly: Bool = false) -> [Control] {
         func children(_ element: AXUIElement?) -> [AXUIElement] { element.map { Node($0).children } ?? [] }
         func process(_ bundle: String) -> AXUIElement? {
             NSRunningApplication.runningApplications(withBundleIdentifier: bundle).first.map { application($0.processIdentifier) }
         }
         let dock = children(process("com.apple.dock")).flatMap(children)
         // Each icon is alone in a group.
-        let extras = process("com.apple.MenuBarAgent").map { attribute($0, kAXExtrasMenuBarAttribute) }.map(children) ?? []
+        let extras = dockOnly ? [] : process("com.apple.MenuBarAgent").map { attribute($0, kAXExtrasMenuBarAttribute) }.map(children) ?? []
         return (dock + extras.flatMap(children)).compactMap { element in
             let node = Node(element), area = node.frame.intersection(bounds)
             guard node.role == "AXDockItem" || node.subrole == "AXMenuExtra", !node.name.isEmpty, area.width >= 4, area.height >= 4 else { return nil }

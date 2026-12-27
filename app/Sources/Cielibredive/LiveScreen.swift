@@ -72,6 +72,24 @@ final class LiveScreen {
         fingerprint = []
     }
 
+    /// Outside the main actor, because making a stream takes long enough to stop an animation.
+    nonisolated private static func stream(of display: CGDirectDisplayID, hiding excluded: Set<pid_t>, to output: ScreenSink) async throws -> sending SCStream {
+        let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+        guard let screen = content.displays.first(where: { $0.displayID == display }) else { throw Failure("unstable") }
+        let hidden = content.applications.filter { excluded.contains($0.processID) || Policy.blocked.contains($0.bundleIdentifier) }
+        let config = SCStreamConfiguration()
+        let scale = min(1, 1600 / max(screen.frame.width, screen.frame.height))
+        config.width = Int(screen.frame.width * scale)
+        config.height = Int(screen.frame.height * scale)
+        config.minimumFrameInterval = CMTime(value: 1, timescale: 2)
+        config.showsCursor = false
+        config.queueDepth = 3
+        let source = SCStream(filter: SCContentFilter(display: screen, excludingApplications: hidden, exceptingWindows: []),
+                              configuration: config, delegate: output)
+        try source.addStreamOutput(output, type: .screen, sampleHandlerQueue: output.queue)
+        return source
+    }
+
     private func refresh(_ session: Int) async throws {
         guard Desktop.permitted, let front = NSWorkspace.shared.frontmostApplication,
               !Policy.blocked.contains(front.bundleIdentifier ?? ""), Self.safe(front.processIdentifier) else {
@@ -102,20 +120,9 @@ final class LiveScreen {
         }
         releaseStream()
         status("采集启动中")
-        let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
-        guard epoch == session, let screen = content.displays.first(where: { $0.displayID == display }) else { throw Failure("unstable") }
-        let hidden = content.applications.filter { excluded.contains($0.processID) || Policy.blocked.contains($0.bundleIdentifier) }
-        let config = SCStreamConfiguration()
-        let scale = min(1, 1600 / max(screen.frame.width, screen.frame.height))
-        config.width = Int(screen.frame.width * scale)
-        config.height = Int(screen.frame.height * scale)
-        config.minimumFrameInterval = CMTime(value: 1, timescale: 2)
-        config.showsCursor = false
-        config.queueDepth = 3
         let output = ScreenSink(owner: self)
-        let source = SCStream(filter: SCContentFilter(display: screen, excludingApplications: hidden, exceptingWindows: []),
-                              configuration: config, delegate: output)
-        try source.addStreamOutput(output, type: .screen, sampleHandlerQueue: output.queue)
+        let source = try await Self.stream(of: display, hiding: excluded, to: output)
+        guard epoch == session else { throw Failure("unstable") }
         (target, sink, stream) = (next, output, source)
         lastFrame = .now
         try await source.startCapture()

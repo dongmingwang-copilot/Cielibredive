@@ -1080,6 +1080,32 @@ private func sentences(_ count: Int, from ear: Ear) async throws -> [String] {
     }
 }
 
+@Suite struct MarkTests {
+    /// The flying letters start where the icon shows them, so an open bar leaves only a trace there.
+    @Test func theLettersLeaveTheIcon() throws {
+        func ink(_ away: Bool) throws -> (box: CGRect, darkest: Double) {
+            let side = 256, space = CGColorSpaceCreateDeviceRGB()
+            let context = try #require(CGContext(data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side * 4, space: space, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
+            NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: false)
+            defer { NSGraphicsContext.current = nil }
+            context.setFillColor(.white)
+            context.fill(CGRect(x: 0, y: 0, width: side, height: side))
+            Mark.icon(away: away).draw(in: CGRect(x: 0, y: 0, width: side, height: side))
+            let pixels = try #require(context.data).assumingMemoryBound(to: UInt8.self)
+            var box = CGRect.null, darkest = 255.0
+            for y in 40..<216 { for x in 40..<216 {
+                let color = Double((0..<3).map { pixels[(y * side + x) * 4 + $0] }.min()!)
+                darkest = min(darkest, color)
+                if color < 200 { box = box.union(CGRect(x: x, y: y, width: 1, height: 1)) }
+            } }
+            return (box, darkest)
+        }
+        let full = try ink(false), away = try ink(true)
+        #expect(abs(full.box.width - 256 * Mark.share) < 4 && abs(full.box.midX - 128) < 2 && abs(full.box.midY - 128) < 2)
+        #expect(full.darkest < 150 && away.darkest > 200 && away.darkest < 250)
+    }
+}
+
 @MainActor
 @Suite struct NotesTests {
     @Test func notesStayOnTheScreenAndApart() {
